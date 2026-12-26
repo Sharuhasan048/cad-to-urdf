@@ -1,122 +1,104 @@
 # cad-to-urdf
 
-A universal, config-driven **FreeCAD (`.FCStd`) & STEP (`.step`/`.stp`) → URDF** exporter and **AI Agent Skill** producing clean, validated robot descriptions for **both ROS 2** (`robot_state_publisher`, `rviz2`, `colcon`) **and MATLAB Simscape Multibody** (`smimport`) — with **zero `pip` packages, zero MCP servers, and zero extra skills required**.
+Convert FreeCAD (`.FCStd`) and STEP (`.step`/`.stp`) assemblies into validated URDF packages for ROS 2 and MATLAB Simscape Multibody.
 
-## Features
-- **Works with `.FCStd` and `.step`/`.stp`** using FreeCAD's headless OCCT kernel (`freecadcmd`) — no GUI required.
-- **Automatic CAD Inspection (`scripts/inspect_cad.py`):** Lists every solid, hierarchy container, bounding box, volume, center of mass, principal cylindrical axes (candidate revolute joints), and drafts a starter `robot.json`.
-- **Exact Physics (`scripts/cad_to_urdf.py`):**
-  - Handles `Part.Compound` multi-solid parts safely (`for s in sh.Solids`).
-  - Aggregates exact OCCT `MatrixOfInertia` tensors via the parallel-axis theorem (`kg/m³ × 1e-15 × mm⁵ → kg·m²`).
-  - Scales exported binary STL meshes from `mm → m` (`0.001`) with separate **visual** (fine) and **collision** (coarser) tessellations.
-  - Preserves FreeCAD `ViewObject.ShapeColor` when available, or applies custom material densities & RGBA colors.
-  - Supports `fixed`, `revolute`, `continuous`, `prismatic`, `planar`, `floating` joints, `<limit>`, `<dynamics>`, `<mimic>`, and `<safety_controller>`.
-- **Dual Output Modes (`--mode both | ros2 | simscape`):**
-  - **`ros2_pkg/`**: Full `ament_cmake` description package (`package.xml`, `CMakeLists.txt`, `urdf/<robot>.urdf`, `urdf/<robot>.urdf.xacro`, `meshes/visual/`, `meshes/collision/`, `launch/display.launch.py`, `config/display.rviz`).
-  - **`simscape/`**: Clean `smimport`-ready URDF using relative mesh paths + auto-generated `import_to_simscape.m` (validates with `importrobot`, imports with `smimport`, and converts `ExtGeomFileName` to absolute paths so `.slx` runs from any folder).
-- **Strict Validation (`scripts/validate_urdf.py`):** Pure-Python checker for XML integrity, single root, acyclic tree, unique names, positive mass, inertia positive-definiteness & triangle inequality, unit joint axes, required `<limit>` tags, and existing non-empty mesh files.
+## Why this exists
 
-## Prerequisites & Zero-Bloat Design
-This skill is built to stay **universal and lightweight** — no extra skills, MCP servers, or third-party Python packages are required:
+Exporting a CAD assembly to URDF usually breaks on inertia tensors, compound shapes, mm-to-m scaling, or missing mesh paths in Simscape. This repo handles the conversion through headless FreeCAD (`freecadcmd`) and a single JSON config, producing both a buildable ROS 2 description package and a runnable Simscape Multibody model.
 
-| Dependency | Status | Purpose |
-| :--- | :---: | :--- |
-| **FreeCAD** (`freecadcmd`) | **Required** | Headless OCCT CAD kernel + built-in `FreeCAD`, `Part`, `MeshPart` Python modules |
-| **Python 3** (stdlib only) | **Required** | Runs `scripts/validate_urdf.py` with zero `pip install` packages |
-| **FreeCAD / MATLAB MCP servers** | Not required | Optional convenience if your AI agent already has them connected |
-| **FreeCAD / MATLAB agent skills** | Not required | Everything needed to inspect, export, and validate lives in `scripts/` |
-| **ROS 2** (`ament_cmake`, `rviz2`, `xacro`) | Optional | Only needed to build and visualize the generated `ros2_pkg/` |
-| **MATLAB + Simulink + Simscape Multibody** | Optional | Only needed to run `import_to_simscape.m` and simulate in Mechanics Explorer |
+## What it does
 
-## Quickstart (Standalone CLI via `freecadcmd`)
+- Inspects `.FCStd` and `.step`/`.stp` files (`scripts/inspect_cad.py`), extracts solid properties and coaxial cylindrical axes for candidate revolute joints, and generates a starter `robot.json`.
+- Exports binary STL meshes scaled from mm to m (`scripts/cad_to_urdf.py`) with separate fine visual and coarser collision meshes, compound-safe solid handling (`sh.Solids`), and parallel-axis inertia aggregation matching URDF sign conventions.
+- Generates a ROS 2 `ament_cmake` package (`ros2_pkg/`) with URDF, Xacro, RViz config, and launch files, plus a Simscape bundle (`simscape/`) with an `import_to_simscape.m` script that converts `File Solid` mesh paths to absolute paths so the `.slx` runs from any folder.
+- Validates every output (`scripts/validate_urdf.py`) using only the Python standard library, checking XML structure, tree topology, positive-definite inertia tensors, triangle inequality, unit joint axes, required limits, and mesh files.
+
+## Requirements
+
+- FreeCAD (`freecadcmd` on PATH)
+- Python 3 (standard library only, no `pip` installs)
+- Optional: ROS 2 (to build and view `ros2_pkg/`) or MATLAB with Simscape Multibody (to run `import_to_simscape.m`)
+
+## Quickstart
 
 ```bash
-# 1. Inspect any .FCStd or .step file and generate a starter robot.json
+# 1. Inspect the CAD file and generate a starter config
 freecadcmd scripts/inspect_cad.py -- --input path/to/model.FCStd --out ./out/inspect.json --draft-config ./out/robot.json
 
-# 2. Edit robot.json (assign parts to links, define parent/child joints, axes, densities)
+# 2. Edit ./out/robot.json to group links, set joint axes/limits, and assign material densities
 
-# 3. Export both ROS 2 package and Simscape Multibody URDF
+# 3. Export ROS 2 and Simscape outputs (--mode both | ros2 | simscape)
 freecadcmd scripts/cad_to_urdf.py -- --input path/to/model.FCStd --config ./out/robot.json --out ./out --mode both
 
-# 4. Validate the generated URDF(s)
+# 4. Validate the generated URDF files
 python scripts/validate_urdf.py ./out/simscape/my_robot_simscape.urdf
 python scripts/validate_urdf.py ./out/ros2_pkg/urdf/my_robot.urdf --pkg-dir ./out/ros2_pkg
 ```
 
-> Note: On Windows, pass `--` before script flags with `freecadcmd` (or invoke via `-c "import sys; sys.path.insert(0, r'scripts'); ..."` if your `freecadcmd` build intercepts flags).
+On Windows, keep `--` before the script arguments. If your `freecadcmd` build still intercepts flags, invoke the module directly with `freecadcmd -c "import sys; sys.path.insert(0, r'scripts'); ..."`.
 
-## Results / Example
+## Example results
 
-Tested end-to-end on a 27-part cutaway **planetary actuator** assembly (`examples/planetary_actuator.json`) across both **`.FCStd`** and **`.step`** inputs, validated with `scripts/validate_urdf.py`, MATLAB `importrobot`, and Simscape Multibody `smimport`.
+Tested on a 27-part cutaway planetary actuator (`examples/planetary_actuator.json`) across both `.FCStd` and `.step` inputs. Coaxial axis detection found the main shaft axis `[0, 1, 0]` at `(0.0, 0.0, 72.05) mm` (93 cylindrical faces) and Planet 1's pin axis at `(16.97, 0.0, 89.02) mm`. Both outputs imported cleanly via MATLAB `importrobot` and `smimport`.
 
-| Source | Target | Links | Joints | Total Mass | Meshes Verified | Validation |
+| Source | Output | Links | Joints | Total mass | Meshes | Validation |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: |
-| `.FCStd` | Simscape URDF (`relative`) | 6 | 5 | 2.463034 kg | 29 | **PASS** (0 errors, 0 warnings) |
-| `.FCStd` | ROS 2 package (`package://`) | 6 | 5 | 2.463034 kg | 29 | **PASS** (0 errors, 0 warnings) |
-| `.step` (auto-draft)* | Simscape URDF (`relative`) | 1 | 0 | 1.741504 kg | 152 | **PASS** (0 errors, 0 warnings) |
-| `.step` (auto-draft)* | ROS 2 package (`package://`) | 1 | 0 | 1.741504 kg | 152 | **PASS** (0 errors, 0 warnings) |
+| `.FCStd` | Simscape URDF | 6 | 5 | 2.463034 kg | 29 | PASS (0 errors) |
+| `.FCStd` | ROS 2 package | 6 | 5 | 2.463034 kg | 29 | PASS (0 errors) |
+| `.step` (auto-draft)* | Simscape URDF | 1 | 0 | 1.741504 kg | 152 | PASS (0 errors) |
+| `.step` (auto-draft)* | ROS 2 package | 1 | 0 | 1.741504 kg | 152 | PASS (0 errors) |
 
-\* *STEP auto-draft detects 76 solids and assigns default aluminum density (`2700 kg/m³`) until custom materials and joints are configured in `robot.json`.*
+*\*STEP auto-draft detects 76 solids and defaults to aluminum (`2700 kg/m³`) until densities and joints are set in `robot.json`.*
 
-- **Automatic coaxial axis detection:** Found `[0, 1, 0]` at `(0.0, 0.0, 72.05) mm` (93 cylindrical faces) as the primary shaft axis and Planet 1's pin axis at `(16.97, 0.0, 89.02) mm` as `#2`.
-- **MATLAB verification:** Both `.FCStd` and `.step` URDFs imported cleanly via `importrobot`, and `import_to_simscape.m` built and saved a runnable Simscape Multibody `.slx` model.
+### Test assembly
 
-### Test Piece — FreeCAD Assembly (`.FCStd`)
-![Planetary actuator FreeCAD assembly cutaway](docs/images/planetary_actuator_cad.png)
+![Planetary actuator FreeCAD cutaway assembly](docs/images/planetary_actuator_cad.png)
 
-*Source: **FreeCAD** GUI 3D viewport (OCCT kernel) — original cutaway planetary actuator `.FCStd` test assembly.*
+*Source: FreeCAD*
 
-### Exported URDF — Simscape Multibody Mechanics Explorer
-![Simscape Multibody Mechanics Explorer view of imported planetary actuator URDF](docs/images/simscape_mechanics_explorer.jpg)
+### Imported 3D model
 
-*Source: **MATLAB / Simulink — Simscape Multibody Mechanics Explorer** — live 3D view and model tree (`PlanetaryActuator_SM`) after importing the exported URDF via `smimport`.*
+![Simscape Multibody Mechanics Explorer view of imported planetary actuator](docs/images/simscape_mechanics_explorer.jpg)
 
-### Simscape Multibody — `smimport` Block Diagram
-![Simscape Multibody block diagram imported from URDF](docs/images/simscape_model.png)
+*Source: MATLAB Simscape Multibody Mechanics Explorer*
 
-*Source: **MATLAB / Simulink** model canvas — `planetary_actuator_SM.slx` block diagram auto-generated by `import_to_simscape.m` via `smimport`.*
+### Generated Simulink block diagram
 
-## Compatible AI Agents & Tools
-`cad-to-urdf` follows the standard `SKILL.md` + shell-script layout, so it works across modern AI coding agents (with **no MCP servers required**) as well as standalone terminals. Copy `SKILL.md`, `scripts/`, `references/`, and `examples/` into your agent's skills folder:
+![Simscape Multibody block diagram generated by smimport](docs/images/simscape_model.png)
 
-| Agent / Environment | Typical Skill Directory | How It Runs |
-| :--- | :--- | :--- |
-| **Google Antigravity** | `~/.gemini/config/skills/cad-to-urdf/` | Shell (`freecadcmd` + `python`); optional FreeCAD/MATLAB MCPs |
-| **Claude Code** | `~/.claude/skills/cad-to-urdf/` *(or `.claude/skills/cad-to-urdf/`)* | Shell (`freecadcmd` + `python`); optional MCPs |
-| **Gemini CLI** | `~/.gemini/skills/cad-to-urdf/` *(or `.gemini/skills/cad-to-urdf/`)* | Shell (`freecadcmd` + `python`); optional MCPs |
-| **OpenAI Codex CLI** | `~/.codex/skills/cad-to-urdf/` *(or `.codex/skills/cad-to-urdf/`)* | Shell (`freecadcmd` + `python`); optional MCPs |
-| **Other agents / Standalone CLI** | Anywhere on disk | Run `scripts/*.py` directly via `freecadcmd` and `python` |
+*Source: MATLAB Simulink (`smimport`)*
 
-Then point the agent to any `.FCStd`, `.step`, or `.stp` file and ask it to inspect, convert to URDF, and run validation (`validate_urdf.py`).
+## Using as an AI agent skill
 
-**Optional companion tools & plugins:**
-- **FreeCAD GUI macro:** Copy `macro/CADToURDF.FCMacro` into your FreeCAD Macro folder to run inspection or export from **Macro → Macros** (no AI required).
-- **ROS 2 toolchain:** `colcon`, `robot_state_publisher`, `joint_state_publisher_gui`, `rviz2`, `xacro` (or Gazebo / MoveIt) to test and launch `ros2_pkg/`.
-- **MATLAB / Simulink toolchain:** Robotics System Toolbox (`importrobot`) and Simscape Multibody (`smimport`, Mechanics Explorer) to import and simulate `simscape/`.
+Copy `SKILL.md`, `scripts/`, `references/`, and `examples/` into your agent's skill folder. It runs through `freecadcmd` and `python` with no MCP servers required.
 
-## Repository Layout
+- Google Antigravity: `~/.gemini/config/skills/cad-to-urdf/`
+- Claude Code: `~/.claude/skills/cad-to-urdf/` (or `.claude/skills/cad-to-urdf/`)
+- Gemini CLI: `~/.gemini/skills/cad-to-urdf/` (or `.gemini/skills/cad-to-urdf/`)
+- OpenAI Codex CLI: `~/.codex/skills/cad-to-urdf/` (or `.codex/skills/cad-to-urdf/`)
+
+To run inside the FreeCAD GUI instead, copy `macro/CADToURDF.FCMacro` into your FreeCAD Macro folder and launch it from `Macro > Macros`.
+
+## Repository layout
+
 ```text
 cad-to-urdf/
-├── SKILL.md                               # Universal AI agent skill instructions
+├── SKILL.md
 ├── README.md
-├── LICENSE                                # MIT
+├── LICENSE
 ├── scripts/
-│   ├── inspect_cad.py                     # CAD analyzer + draft config generator
-│   ├── cad_to_urdf.py                     # Generic FCStd/STEP -> URDF exporter
-│   └── validate_urdf.py                   # Pure-Python URDF validator (stdlib only)
+│   ├── inspect_cad.py           # CAD analyzer and starter config generator
+│   ├── cad_to_urdf.py           # FCStd/STEP to URDF exporter
+│   └── validate_urdf.py         # Pure-Python URDF validator
 ├── references/
-│   └── urdf-spec-checklist.md             # ROS 2 + Simscape + inertia reference
+│   └── urdf-spec-checklist.md   # ROS 2, Simscape, and inertia rules
 ├── macro/
-│   └── CADToURDF.FCMacro                  # Optional FreeCAD GUI macro wrapper
-├── docs/
-│   └── images/                            # Result screenshots (with sources above)
-│       ├── planetary_actuator_cad.png
-│       ├── simscape_mechanics_explorer.jpg
-│       └── simscape_model.png
+│   └── CADToURDF.FCMacro        # FreeCAD GUI macro
+├── docs/images/                 # Example screenshots
 └── examples/
-    └── planetary_actuator.json            # Example dual-target config
+    └── planetary_actuator.json  # Multi-link reference config
 ```
 
 ## License
+
 MIT
