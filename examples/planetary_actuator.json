@@ -1,0 +1,148 @@
+{
+  "robot_name": "planetary_actuator",
+  "ros2_package": "planetary_actuator_description",
+  "unit_scale_to_m": 0.001,
+  "default_density_kg_m3": 2700.0,
+  "mesh": {
+    "visual_linear_deflection": 0.15,
+    "visual_angular_deflection": 0.35,
+    "collision_linear_deflection": 0.8,
+    "collision_angular_deflection": 0.7
+  },
+  "materials": {
+    "housing":   {"density": 2700.0, "rgba": [0.22, 0.25, 0.30, 1.0]},
+    "baseplate": {"density": 2700.0, "rgba": [0.30, 0.33, 0.37, 1.0]},
+    "rear_cap":  {"density": 2700.0, "rgba": [0.28, 0.31, 0.36, 1.0]},
+    "accent":    {"density": 2700.0, "rgba": [0.76, 0.14, 0.16, 1.0]},
+    "encoder":   {"density": 2700.0, "rgba": [0.12, 0.34, 0.68, 1.0]},
+    "conn":      {"density": 2700.0, "rgba": [0.76, 0.78, 0.82, 1.0]},
+    "gold_pins": {"density": 8960.0, "rgba": [0.90, 0.72, 0.22, 1.0]},
+    "ring_gear": {"density": 7850.0, "rgba": [0.40, 0.43, 0.48, 1.0]},
+    "sun_steel": {"density": 7850.0, "rgba": [0.74, 0.77, 0.82, 1.0]},
+    "planet":    {"density": 7850.0, "rgba": [0.60, 0.67, 0.76, 1.0]},
+    "brass":     {"density": 8500.0, "rgba": [0.84, 0.66, 0.24, 1.0]},
+    "bronze":    {"density": 8800.0, "rgba": [0.78, 0.56, 0.24, 1.0]},
+    "dark_bolt": {"density": 7850.0, "rgba": [0.17, 0.19, 0.21, 1.0]},
+    "ss_bolt":   {"density": 7850.0, "rgba": [0.84, 0.86, 0.90, 1.0]},
+    "brg_inner": {"density": 7850.0, "rgba": [0.58, 0.61, 0.66, 1.0]},
+    "brg_outer": {"density": 7850.0, "rgba": [0.50, 0.53, 0.58, 1.0]},
+    "chrome":    {"density": 7850.0, "rgba": [0.93, 0.95, 0.98, 1.0]},
+    "copper":    {"density": 8960.0, "rgba": [0.80, 0.45, 0.20, 1.0]},
+    "flange":    {"density": 2700.0, "rgba": [0.70, 0.73, 0.78, 1.0]}
+  },
+  "links": [
+    {
+      "name": "base_link",
+      "origin_m": [0.0, 0.0, 0.0],
+      "parts": [
+        {"object": "Housing",            "material": "housing",   "collision": true},
+        {"object": "BasePlate",          "material": "baseplate", "collision": true},
+        {"object": "RearCap",            "material": "rear_cap",  "collision": false},
+        {"object": "RingGear",           "material": "ring_gear", "collision": false},
+        {"object": "PlanetCarrierFront", "material": "brass",     "collision": false},
+        {"object": "BearingInner",       "material": "brg_inner", "collision": false},
+        {"object": "BearingOuter",       "material": "brg_outer", "collision": false},
+        {"object": "BearingBalls",       "material": "chrome",    "collision": false},
+        {"object": "BearingCage",        "material": "copper",    "collision": false},
+        {"object": "OutputFlange",       "material": "flange",    "collision": false},
+        {"object": "AccentRing",         "material": "accent",    "collision": false},
+        {"object": "EncoderPod",         "material": "encoder",   "collision": false},
+        {"object": "EncoderConnector",   "material": "conn",      "collision": false},
+        {"object": "EncoderPins",        "material": "gold_pins", "collision": false},
+        {"object": "FastenersFront",     "material": "ss_bolt",   "collision": false},
+        {"object": "FastenersRear",      "material": "dark_bolt", "collision": false},
+        {"object": "FastenersBase",      "material": "dark_bolt", "collision": false}
+      ]
+    },
+    {
+      "name": "sun_shaft_link",
+      "origin_m": [0.0, 0.0, 0.07205],
+      "parts": [
+        {"object": "SunGear",    "material": "sun_steel", "collision": false},
+        {"object": "InputShaft", "material": "sun_steel", "collision": false},
+        {"object": "ShaftKey",   "material": "dark_bolt", "collision": false}
+      ]
+    },
+    {
+      "name": "carrier_link",
+      "origin_m": [0.0, 0.0, 0.07205],
+      "parts": [
+        {"object": "PlanetCarrierRear", "material": "brass",     "collision": false},
+        {"object": "PlanetBushings",    "material": "bronze",    "collision": false},
+        {"object": "CarrierPins",       "material": "ss_bolt",   "collision": false},
+        {"object": "CarrierCap",        "material": "dark_bolt", "collision": false}
+      ]
+    },
+    {
+      "name": "planet1_link",
+      "origin_m": [0.01697056, 0.0, 0.08902056],
+      "parts": [
+        {"object": "Planet1", "material": "planet", "collision": false}
+      ]
+    },
+    {
+      "name": "planet2_link",
+      "origin_m": [-0.02318222, 0.0, 0.07826166],
+      "parts": [
+        {"object": "Planet2", "material": "planet", "collision": false}
+      ]
+    },
+    {
+      "name": "planet3_link",
+      "origin_m": [0.00621166, 0.0, 0.04886778],
+      "parts": [
+        {"object": "Planet3", "material": "planet", "collision": false}
+      ]
+    }
+  ],
+  "joints": [
+    {
+      "name": "sun_joint",
+      "type": "continuous",
+      "parent": "base_link",
+      "child": "sun_shaft_link",
+      "origin_m": [0.0, 0.0, 0.07205],
+      "axis": [0, -1, 0],
+      "dynamics": {"damping": 0.002, "friction": 0.0}
+    },
+    {
+      "name": "carrier_joint",
+      "type": "continuous",
+      "parent": "base_link",
+      "child": "carrier_link",
+      "origin_m": [0.0, 0.0, 0.07205],
+      "axis": [0, -1, 0],
+      "dynamics": {"damping": 0.005, "friction": 0.0}
+    },
+    {
+      "name": "planet1_joint",
+      "type": "continuous",
+      "parent": "carrier_link",
+      "child": "planet1_link",
+      "origin_m": [0.01697056, 0.0, 0.01697056],
+      "axis": [0, -1, 0],
+      "dynamics": {"damping": 0.0005, "friction": 0.0},
+      "mimic": {"joint": "carrier_joint", "multiplier": -3.0, "offset": 0.0}
+    },
+    {
+      "name": "planet2_joint",
+      "type": "continuous",
+      "parent": "carrier_link",
+      "child": "planet2_link",
+      "origin_m": [-0.02318222, 0.0, 0.00621166],
+      "axis": [0, -1, 0],
+      "dynamics": {"damping": 0.0005, "friction": 0.0},
+      "mimic": {"joint": "carrier_joint", "multiplier": -3.0, "offset": 0.0}
+    },
+    {
+      "name": "planet3_joint",
+      "type": "continuous",
+      "parent": "carrier_link",
+      "child": "planet3_link",
+      "origin_m": [0.00621166, 0.0, -0.02318222],
+      "axis": [0, -1, 0],
+      "dynamics": {"damping": 0.0005, "friction": 0.0},
+      "mimic": {"joint": "carrier_joint", "multiplier": -3.0, "offset": 0.0}
+    }
+  ]
+}

@@ -1,0 +1,60 @@
+"""FreeCAD Macro wrapper for cad-to-urdf.
+
+Run from FreeCAD: Macro -> Macros -> CADToURDF.FCMacro
+Inspects the active document (or a chosen .FCStd/.step file) and writes
+inspect.json + draft robot.json in a chosen output directory.
+"""
+import os
+import sys
+import FreeCAD as App
+from PySide import QtGui
+
+# Update this path if you move the cad-to-urdf repository/skill
+_REPO_SCRIPTS = (
+    os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts")
+    if "__file__" in globals()
+    else ""
+)
+SCRIPTS_DIR = os.path.expanduser(r"~\.gemini\config\skills\cad-to-urdf\scripts")
+if not os.path.isdir(SCRIPTS_DIR):
+    if _REPO_SCRIPTS and os.path.isdir(_REPO_SCRIPTS):
+        SCRIPTS_DIR = _REPO_SCRIPTS
+    else:
+        SCRIPTS_DIR = r"<path/to/cad-to-urdf/scripts>"
+if not os.path.isdir(SCRIPTS_DIR):
+    raise RuntimeError(
+        f"cad-to-urdf scripts directory not found: {SCRIPTS_DIR}. "
+        "Update SCRIPTS_DIR in CADToURDF.FCMacro to point to your local scripts/ folder."
+    )
+if SCRIPTS_DIR not in sys.path:
+    sys.path.insert(0, SCRIPTS_DIR)
+
+import inspect_cad
+import cad_to_urdf
+
+doc = App.ActiveDocument
+if doc is not None and doc.FileName:
+    input_path = doc.FileName
+else:
+    input_path, _ = QtGui.QFileDialog.getOpenFileName(
+        None, "Select FreeCAD or STEP File", "", "CAD Files (*.FCStd *.step *.stp)"
+    )
+
+if not input_path:
+    App.Console.PrintMessage("CADToURDF cancelled.\n")
+else:
+    out_dir = QtGui.QFileDialog.getExistingDirectory(None, "Select Output Directory for URDF")
+    if out_dir:
+        inspect_json = os.path.join(out_dir, "inspect.json")
+        config_json = os.path.join(out_dir, "robot.json")
+        inspect_cad.inspect_file(input_path, inspect_json, config_json)
+        reply = QtGui.QMessageBox.question(
+            None,
+            "CAD to URDF",
+            f"Inspection complete!\nSaved starter config to:\n{config_json}\n\n"
+            "Export draft URDF package now (fixed tree)?\n(Choose No to edit robot.json first.)",
+            QtGui.QMessageBox.Yes | QtGui.QMessageBox.No,
+        )
+        if reply == QtGui.QMessageBox.Yes:
+            cad_to_urdf.export_from_config(input_path, config_json, out_dir, mode="both")
+            App.Console.PrintMessage(f"Exported URDF package to {out_dir}\n")

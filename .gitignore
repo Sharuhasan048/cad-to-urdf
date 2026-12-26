@@ -1,0 +1,45 @@
+# Python caches
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Raw CAD binaries & backups
+*.FCStd
+*.FCStd1
+*.FCBak
+*.step
+*.stp
+*.igs
+*.iges
+
+# Generated test & export outputs
+tests/_out/
+ros2_pkg/
+simscape/
+*.stl
+*.slx
+*.slxc
+*.mat
+slprj/
+inspect.json
+draft_robot.json
+export_manifest.json
+
+# OS & IDE artifacts
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.tmp
+
+# Credentials & secrets
+.env
+.env.*
+*.pem
+*.key
+*.token
+credentials.json
+secrets.json
